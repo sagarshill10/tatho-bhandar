@@ -1,0 +1,127 @@
+// বাংলাদেশ তথ্যভান্ডার — ডাটাবেজ স্কিমা (PostgreSQL: Neon / Vercel Postgres)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id          Int          @id
+  nameBn      String
+  category    String
+  unit        String
+  pricePoints PricePoint[]
+
+  @@index([category])
+  @@map("products")
+}
+
+model PricePoint {
+  id           Int      @id @default(autoincrement())
+  productId    Int
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  priceMin     Float
+  priceMax     Float
+  region       String
+  snapshotDate DateTime @db.Date
+  sourceLabel  String
+  sourceUrl    String?
+  createdAt    DateTime @default(now())
+
+  @@unique([productId, snapshotDate, sourceLabel, region])
+  @@index([productId, snapshotDate])
+  @@map("price_points")
+}
+
+/// বাংলাদেশের উন্নয়ন সূচক (World Bank) — code + year অনুযায়ী মান
+model Indicator {
+  id    Int    @id @default(autoincrement())
+  code  String
+  year  Int
+  value Float
+
+  @@unique([code, year])
+  @@map("indicators")
+}
+
+/// প্রতিবেশী দেশসহ দেশভিত্তিক সূচক তুলনা (World Bank)
+model CountryIndicator {
+  id            Int    @id @default(autoincrement())
+  countryCode   String
+  countryNameBn String
+  indicatorCode String
+  year          Int
+  value         Float
+
+  @@unique([countryCode, indicatorCode, year])
+  @@map("country_indicators")
+}
+
+model FactCheck {
+  id          Int      @id
+  claim       String
+  speaker     String
+  verdict     String
+  summary     String
+  sourceUrl   String
+  checkedDate DateTime @db.Date
+
+  @@map("fact_checks")
+}
+
+model Poll {
+  id       Int         @id
+  question String
+  options  PollOption[]
+  votes    Vote[]
+
+  @@map("polls")
+}
+
+model PollOption {
+  id     Int    @id
+  pollId Int
+  poll   Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label  String
+  /// seed থেকে পাওয়া সমষ্টিগত ভোট + নতুন ভোটে বাড়ে
+  votes  Int    @default(0)
+  castVotes Vote[]
+
+  @@map("poll_options")
+}
+
+model Vote {
+  id        Int        @id @default(autoincrement())
+  pollId    Int
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId  Int
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  @@index([pollId])
+  @@map("votes")
+}
+
+model NewsItem {
+  id       Int      @id
+  title    String
+  url      String   @unique
+  tag      String
+  itemDate DateTime @db.Date
+
+  @@map("news_items")
+}
+
+/// অটো-আপডেট রানের লগ
+model RefreshLog {
+  id        Int      @id @default(autoincrement())
+  ranAt     DateTime @default(now())
+  source    String
+  changed   Int      @default(0)
+  note      String?
+
+  @@map("refresh_logs")
+}
